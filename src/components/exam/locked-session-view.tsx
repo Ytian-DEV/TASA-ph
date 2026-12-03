@@ -12,6 +12,7 @@ import {
 
 interface LockedSessionViewProps {
   attemptId: string;
+  sessionId: string;
   examCode: string | null;
   bookletSet: string;
   subjectCode: string;
@@ -27,6 +28,7 @@ interface LockedSessionViewProps {
 
 export function LockedSessionView({
   attemptId,
+  sessionId,
   examCode,
   bookletSet,
   subjectCode,
@@ -103,9 +105,9 @@ export function LockedSessionView({
                 ? `Submitted at ${new Date(submittedAt).toLocaleString()}`
                 : "Submission recorded"}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#646E80]">
+            <span className="inline-flex items-center gap-1.5 text-[#A8C6E8]">
               <Clock className="h-3.5 w-3.5" />
-              Diagnostic review arrives in Sprint 3
+              Diagnostic slip &amp; review ready
             </span>
           </div>
 
@@ -119,14 +121,21 @@ export function LockedSessionView({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
             <Button asChild variant="secondary">
-              <Link href="/dashboard">Dashboard</Link>
+              <Link href={`/exam/${attemptId}/results`}>
+                View Rating Slip
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={`/exam/${attemptId}/${sessionId}/review`}>
+                Review Rationalizations
+              </Link>
             </Button>
             <Button asChild>
               <Link href={`/exam/${attemptId}`}>
                 <ArrowLeft className="h-4 w-4" />
-                Return to Examination Hub
+                Attempt Hub
               </Link>
             </Button>
           </div>

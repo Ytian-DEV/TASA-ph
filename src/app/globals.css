@@ -64,3 +64,44 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .print-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .print-card * {
+    color: inherit !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .print-muted {
+    background: #f8fafc !important;
+    color: #334155 !important;
+  }
+}

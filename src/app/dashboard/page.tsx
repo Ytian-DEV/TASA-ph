@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { getAuthenticatedProfile } from "@/lib/auth/admin";
 import { getActiveBoardOverview } from "@/lib/data/board";
+import { getDashboardReadinessStats } from "@/lib/data/dashboard-stats";
 import { createClient } from "@/lib/supabase/server";
 import { formatMinutesAsHours } from "@/lib/constants/agle";
+import { formatDurationShort } from "@/lib/exam/analytics";
 import type { ExamAttemptRow } from "@/types/database";
 import { AppNavbar } from "@/components/layout/app-navbar";
 import { PrcDisclaimer } from "@/components/layout/prc-disclaimer";
@@ -59,6 +61,12 @@ export default async function DashboardPage() {
       .limit(4);
     recentAttempts = attemptsData ?? [];
   }
+
+  const readiness = await getDashboardReadinessStats(
+    userId,
+    Number(board.passing_gwa),
+    Number(board.min_subject_floor)
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0B0D12]">
@@ -155,6 +163,74 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
+        {/* Overall Readiness & Stamina KPIs */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Examinee Readiness &amp; Stamina
+            </h2>
+            <span className="font-mono text-xs text-[#9AA3B2] tabular-nums">
+              {readiness.completedAttemptCount} completed attempt
+              {readiness.completedAttemptCount === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Latest GWA</CardDescription>
+                <CardTitle className="font-mono text-2xl tabular-nums">
+                  {readiness.latestGwa !== null
+                    ? `${readiness.latestGwa.toFixed(2)}%`
+                    : "—"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-[#9AA3B2]">
+                Target: &ge; {Number(board.passing_gwa).toFixed(2)}%
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Best GWA</CardDescription>
+                <CardTitle className="font-mono text-2xl text-[#7FD1B8] tabular-nums">
+                  {readiness.bestGwa !== null
+                    ? `${readiness.bestGwa.toFixed(2)}%`
+                    : "—"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-[#9AA3B2]">
+                Highest completed simulation rating
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Questions Answered</CardDescription>
+                <CardTitle className="font-mono text-2xl tabular-nums">
+                  {readiness.totalQuestionsAnswered}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-[#9AA3B2]">
+                Across submitted timed sittings
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Average Pacing</CardDescription>
+                <CardTitle className="font-mono text-2xl tabular-nums">
+                  {readiness.avgTimePerItemSec !== null
+                    ? `${formatDurationShort(readiness.avgTimePerItemSec)} / item`
+                    : "—"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-[#9AA3B2]">
+                AgLE target pace: 2m 6s / item
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
         {/* Active & Recent Examinations */}
         {recentAttempts.length > 0 ? (
           <section className="space-y-3">
@@ -207,12 +283,23 @@ export default async function DashboardPage() {
                         ? `GWA: ${Number(attempt.computed_gwa).toFixed(2)}%`
                         : "In progress"}
                     </span>
-                    <Button asChild size="sm" variant="secondary">
-                      <Link href={`/exam/${attempt.id}`}>
-                        {attempt.status === "completed" ? "View Summary" : "Open Hub"}
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      {attempt.status === "completed" ? (
+                        <Button asChild size="sm">
+                          <Link href={`/exam/${attempt.id}/results`}>
+                            View Rating Slip
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button asChild size="sm" variant="secondary">
+                          <Link href={`/exam/${attempt.id}`}>
+                            Open Hub
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -289,35 +376,89 @@ export default async function DashboardPage() {
                             </CardDescription>
                           </CardHeader>
 
-                          <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4 text-xs">
-                            <div className="flex flex-wrap items-center gap-4 font-mono text-[#9AA3B2] tabular-nums">
-                              <span>
-                                Weight:{" "}
-                                <strong className="text-[#F3F5F8]">
-                                  {Number(subject.weight_percentage).toFixed(2)}%
-                                </strong>
-                              </span>
-                              <span>
-                                Target:{" "}
-                                <strong className="text-[#F3F5F8]">
-                                  {subject.item_count} items
-                                </strong>
-                              </span>
-                              <span>
-                                Time:{" "}
-                                <strong className="text-[#F3F5F8]">
-                                  {formatMinutesAsHours(
-                                    subject.duration_minutes
-                                  )}
-                                </strong>
-                              </span>
-                            </div>
+                          <CardContent className="space-y-3 border-t border-white/[0.06] pt-4 text-xs">
+                            {/* Subject Mastery Progress Bar */}
+                            {(() => {
+                              const mastery =
+                                readiness.subjectMastery[subject.id];
+                              const pct = mastery?.avgScorePct ?? 0;
+                              return (
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                                    <span className="text-[#9AA3B2]">
+                                      Your Mastery{" "}
+                                      {mastery
+                                        ? `(${mastery.sessionsCount} sitting${
+                                            mastery.sessionsCount === 1
+                                              ? ""
+                                              : "s"
+                                          })`
+                                        : "(No sittings yet)"}
+                                    </span>
+                                    <span
+                                      className={
+                                        !mastery
+                                          ? "text-[#646E80]"
+                                          : mastery.belowFloor
+                                            ? "font-semibold text-[#E69A9A]"
+                                            : mastery.belowTarget
+                                              ? "font-semibold text-[#E3C17D]"
+                                              : "font-semibold text-[#7FD1B8]"
+                                      }
+                                    >
+                                      {mastery ? `${pct.toFixed(1)}%` : "—"}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#181C26]">
+                                    <div
+                                      className={
+                                        !mastery
+                                          ? "h-full bg-[#252B3B]"
+                                          : mastery.belowFloor
+                                            ? "h-full bg-[#B84A4A]"
+                                            : mastery.belowTarget
+                                              ? "h-full bg-[#B5893D]"
+                                              : "h-full bg-[#2E8B6E]"
+                                      }
+                                      style={{
+                                        width: `${mastery ? Math.min(100, pct) : 0}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
-                            <Button asChild variant="ghost" size="sm">
-                              <Link href={`/exam/practice?subject=${subject.code}`}>
-                                Practice
-                              </Link>
-                            </Button>
+                            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                              <div className="flex flex-wrap items-center gap-4 font-mono text-[#9AA3B2] tabular-nums">
+                                <span>
+                                  Weight:{" "}
+                                  <strong className="text-[#F3F5F8]">
+                                    {Number(subject.weight_percentage).toFixed(2)}%
+                                  </strong>
+                                </span>
+                                <span>
+                                  Target:{" "}
+                                  <strong className="text-[#F3F5F8]">
+                                    {subject.item_count} items
+                                  </strong>
+                                </span>
+                                <span>
+                                  Time:{" "}
+                                  <strong className="text-[#F3F5F8]">
+                                    {formatMinutesAsHours(
+                                      subject.duration_minutes
+                                    )}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              <Button asChild variant="ghost" size="sm">
+                                <Link href={`/exam/practice?subject=${subject.code}`}>
+                                  Practice
+                                </Link>
+                              </Button>
+                            </div>
                           </CardContent>
                         </Card>
                       );
