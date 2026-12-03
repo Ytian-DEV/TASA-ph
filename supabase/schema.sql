@@ -125,10 +125,13 @@ create table if not exists public.exam_attempts (
   user_id uuid not null references public.profiles(id) on delete cascade,
   board_id uuid not null references public.exam_boards(id) on delete restrict,
   mode text not null check (mode in ('full_simulation', 'subject_practice')),
+  examinee_name text,
+  exam_code text,
+  booklet_set text not null default 'Set A' check (booklet_set in ('Set A', 'Set B')),
   status text not null default 'admitted' check (status in ('admitted', 'in_progress', 'completed', 'abandoned')),
   computed_gwa numeric(5,2),
   lowest_subject_score numeric(5,2),
-  verdict text check (verdict in ('passed', 'failed_gwa', 'failed_floor', 'failed_both', 'incomplete')),
+  verdict text check (verdict in ('PASSED', 'CONDITIONAL', 'FAILED', 'passed', 'failed_gwa', 'failed_floor', 'failed_both', 'incomplete')),
   started_at timestamptz,
   completed_at timestamptz,
   created_at timestamptz not null default now(),
@@ -147,9 +150,12 @@ create table if not exists public.subject_sessions (
   total_items integer not null check (total_items >= 0),
   correct_items integer not null default 0 check (correct_items >= 0),
   score_percentage numeric(5,2),
+  tab_switches integer not null default 0 check (tab_switches >= 0),
+  fullscreen_exits integer not null default 0 check (fullscreen_exits >= 0),
   scratchpad_notes text,
   started_at timestamptz,
   submitted_at timestamptz,
+  locked_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (attempt_id, subject_id)
@@ -165,6 +171,7 @@ create table if not exists public.attempt_answers (
   selected_option char(1) check (selected_option is null or selected_option in ('A', 'B', 'C', 'D')),
   is_flagged boolean not null default false,
   is_correct boolean,
+  time_spent_sec integer not null default 0 check (time_spent_sec >= 0),
   answered_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -565,8 +572,24 @@ drop policy if exists "attempt_answers_update_own" on public.attempt_answers;
 create policy "attempt_answers_update_own"
   on public.attempt_answers for update
   to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  using (
+    user_id = (select auth.uid())
+    and exists (
+      select 1 from public.subject_sessions ss
+      where ss.id = session_id
+        and ss.user_id = (select auth.uid())
+        and ss.status = 'in_progress'
+    )
+  )
+  with check (
+    user_id = (select auth.uid())
+    and exists (
+      select 1 from public.subject_sessions ss
+      where ss.id = session_id
+        and ss.user_id = (select auth.uid())
+        and ss.status = 'in_progress'
+    )
+  );
 
 drop policy if exists "attempt_answers_delete_own" on public.attempt_answers;
 create policy "attempt_answers_delete_own"

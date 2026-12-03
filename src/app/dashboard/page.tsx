@@ -8,10 +8,14 @@ import {
   NotebookPen,
   CheckCircle2,
   AlertCircle,
+  ArrowRight,
+  Clock,
 } from "lucide-react";
 import { getAuthenticatedProfile } from "@/lib/auth/admin";
 import { getActiveBoardOverview } from "@/lib/data/board";
+import { createClient } from "@/lib/supabase/server";
 import { formatMinutesAsHours } from "@/lib/constants/agle";
+import type { ExamAttemptRow } from "@/types/database";
 import { AppNavbar } from "@/components/layout/app-navbar";
 import { PrcDisclaimer } from "@/components/layout/prc-disclaimer";
 import { Button } from "@/components/ui/button";
@@ -43,6 +47,18 @@ export default async function DashboardPage() {
     0
   );
   const days = [1, 2, 3];
+
+  let recentAttempts: ExamAttemptRow[] = [];
+  if (configured && userId) {
+    const supabase = await createClient();
+    const { data: attemptsData } = await supabase
+      .from("exam_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(4);
+    recentAttempts = attemptsData ?? [];
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0B0D12]">
@@ -138,6 +154,71 @@ export default async function DashboardPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Active & Recent Examinations */}
+        {recentAttempts.length > 0 ? (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold tracking-tight">
+                Active &amp; Recent Examinations
+              </h2>
+              <span className="text-xs text-[#9AA3B2]">
+                Latest {recentAttempts.length} attempt
+                {recentAttempts.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {recentAttempts.map((attempt) => (
+                <Card key={attempt.id} className="border-white/[0.08] bg-[#13161F]">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="muted" className="font-mono">
+                        {attempt.exam_code || "EXAM"}
+                      </Badge>
+                      <Badge
+                        variant={
+                          attempt.status === "completed"
+                            ? attempt.verdict === "PASSED" ||
+                              attempt.verdict === "passed"
+                              ? "success"
+                              : "warning"
+                            : "accent"
+                        }
+                      >
+                        {attempt.status === "completed"
+                          ? attempt.verdict || "COMPLETED"
+                          : "IN PROGRESS"}
+                      </Badge>
+                    </div>
+                    <CardTitle className="pt-1 text-base">
+                      {attempt.mode === "full_simulation"
+                        ? "Full Board Simulation"
+                        : "Single Subject Drill"}{" "}
+                      • {attempt.booklet_set}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {attempt.examinee_name || fullName || email}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs">
+                    <span className="flex items-center gap-1.5 font-mono text-[#9AA3B2] tabular-nums">
+                      <Clock className="h-3.5 w-3.5" />
+                      {attempt.computed_gwa !== null
+                        ? `GWA: ${Number(attempt.computed_gwa).toFixed(2)}%`
+                        : "In progress"}
+                    </span>
+                    <Button asChild size="sm" variant="secondary">
+                      <Link href={`/exam/${attempt.id}`}>
+                        {attempt.status === "completed" ? "View Summary" : "Open Hub"}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {/* 3-Day 6-Subject Overview */}
         <section className="space-y-4">
