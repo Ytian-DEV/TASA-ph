@@ -194,15 +194,22 @@ export function AttemptHubClient({
                 </div>
               </div>
 
-              <Alert variant="info">
-                <Award className="h-4 w-4" />
-                <AlertTitle>Preliminary Score Summary Recorded</AlertTitle>
-                <AlertDescription>
-                  All subject sessions in this attempt are locked and graded.
-                  Full Diagnostic Rating Slip and TOS-topic rationalization
-                  review unlock in Sprint 3 (v0.3).
-                </AlertDescription>
-              </Alert>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2E8B6E]/40 bg-[#2E8B6E]/10 px-4 py-3 text-xs text-[#C6EDE0]">
+                <div className="flex items-center gap-2.5">
+                  <Award className="h-4 w-4 shrink-0 text-[#7FD1B8]" />
+                  <span>
+                    All subject sessions are locked and graded. Open your
+                    Diagnostic Rating Slip for pacing charts, TOS mastery, and
+                    printable export.
+                  </span>
+                </div>
+                <Button asChild size="sm">
+                  <Link href={`/exam/${attemptId}/results`}>
+                    View Diagnostic Rating Slip
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#181C26] px-4 py-3 text-xs text-[#9AA3B2]">
@@ -210,14 +217,25 @@ export function AttemptHubClient({
                 Complete each subject sitting sequentially. Submitted subjects
                 lock permanently once finalized.
               </span>
-              <span className="font-mono tabular-nums text-[#F3F5F8]">
-                {
-                  sessions.filter(
-                    (s) => s.status === "submitted" || s.status === "timed_out"
-                  ).length
-                }{" "}
-                / {sessions.length} Completed
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono tabular-nums text-[#F3F5F8]">
+                  {
+                    sessions.filter(
+                      (s) => s.status === "submitted" || s.status === "timed_out"
+                    ).length
+                  }{" "}
+                  / {sessions.length} Completed
+                </span>
+                {sessions.some(
+                  (s) => s.status === "submitted" || s.status === "timed_out"
+                ) ? (
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href={`/exam/${attemptId}/results`}>
+                      Preliminary Rating Slip
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             </div>
           )}
         </CardContent>
@@ -287,11 +305,18 @@ export function AttemptHubClient({
                         ({session.correctItems}/{session.totalItems})
                       </span>
                     </div>
-                    <Button asChild size="sm" variant="secondary">
-                      <Link href={`/exam/${attemptId}/${session.id}`}>
-                        View Locked Summary
-                      </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button asChild size="sm" variant="secondary">
+                        <Link href={`/exam/${attemptId}/${session.id}/review`}>
+                          Review Items
+                        </Link>
+                      </Button>
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href={`/exam/${attemptId}/${session.id}`}>
+                          Summary
+                        </Link>
+                      </Button>
+                    </div>
                   </>
                 ) : isInProgress ? (
                   <>

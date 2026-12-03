@@ -64,6 +64,7 @@ export default async function ExamSessionPage({
     return (
       <LockedSessionView
         attemptId={attempt.id}
+        sessionId={session.id}
         examCode={attempt.exam_code}
         bookletSet={attempt.booklet_set}
         subjectCode={subject.code}
