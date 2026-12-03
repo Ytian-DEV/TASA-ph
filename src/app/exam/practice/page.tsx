@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, BookOpen, Info } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { getAuthenticatedProfile } from "@/lib/auth/admin";
 import { getActiveBoardOverview } from "@/lib/data/board";
 import { formatMinutesAsHours } from "@/lib/constants/agle";
@@ -8,7 +8,6 @@ import { AppNavbar } from "@/components/layout/app-navbar";
 import { PrcDisclaimer } from "@/components/layout/prc-disclaimer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
   CardContent,
@@ -41,29 +40,30 @@ export default async function SubjectPracticePage({
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <Button asChild variant="ghost" size="sm">
             <Link href="/dashboard">
               <ArrowLeft className="h-4 w-4" />
               Back to Dashboard
             </Link>
           </Button>
-          <Badge variant="accent">{board.short_name} • Subject Practice</Badge>
+          <Badge variant="accent">{board.short_name} • Subject Drills</Badge>
         </div>
 
-        <Alert variant="info">
-          <Info className="h-4 w-4" />
-          <AlertTitle>Focused Subject Practice Runner — Sprint 2 (v0.2)</AlertTitle>
-          <AlertDescription>
-            Below is the live {board.short_name} subject catalog and current
-            published question counts. The interactive timed practice runner and
-            rationalization review unlock in Sprint 2.
-          </AlertDescription>
-        </Alert>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Single Subject Timed Drills
+          </h1>
+          <p className="text-sm text-[#9AA3B2]">
+            Select any {board.short_name} subject to configure a 10, 25, 50, or
+            100-item timed practice sitting with OMR drawer and toolkits.
+          </p>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {subjects.map((subject) => {
             const isSelected = selectedCode === subject.code;
+            const hasQuestions = subject.published_question_count > 0;
             return (
               <Card
                 key={subject.id}
@@ -92,10 +92,20 @@ export default async function SubjectPracticePage({
                     {subject.item_count} items &bull;{" "}
                     {formatMinutesAsHours(subject.duration_minutes)}
                   </span>
-                  <Button size="sm" variant="secondary" disabled>
-                    <BookOpen className="h-3.5 w-3.5" />
-                    Sprint 2
-                  </Button>
+                  {hasQuestions ? (
+                    <Button asChild size="sm">
+                      <Link
+                        href={`/exam/admission?mode=practice&subject=${subject.code}`}
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        Start Drill
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="secondary" disabled>
+                      No Items
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             );
