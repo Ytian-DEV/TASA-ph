@@ -16,7 +16,11 @@ export type QuestionDifficulty = "easy" | "medium" | "hard";
 export type QuestionStatus = "draft" | "published";
 export type AttemptMode = "full_simulation" | "subject_practice";
 export type AttemptStatus = "admitted" | "in_progress" | "completed" | "abandoned";
+export type BookletSet = "Set A" | "Set B";
 export type AttemptVerdict =
+  | "PASSED"
+  | "CONDITIONAL"
+  | "FAILED"
   | "passed"
   | "failed_gwa"
   | "failed_floor"
@@ -123,6 +127,9 @@ export type ExamAttemptRow = {
   user_id: string;
   board_id: string;
   mode: AttemptMode;
+  examinee_name: string | null;
+  exam_code: string | null;
+  booklet_set: BookletSet;
   status: AttemptStatus;
   computed_gwa: number | null;
   lowest_subject_score: number | null;
@@ -144,9 +151,12 @@ export type SubjectSessionRow = {
   total_items: number;
   correct_items: number;
   score_percentage: number | null;
+  tab_switches: number;
+  fullscreen_exits: number;
   scratchpad_notes: string | null;
   started_at: string | null;
   submitted_at: string | null;
+  locked_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -160,6 +170,7 @@ export type AttemptAnswerRow = {
   selected_option: QuestionOption | null;
   is_flagged: boolean;
   is_correct: boolean | null;
+  time_spent_sec: number;
   answered_at: string | null;
   created_at: string;
   updated_at: string;
@@ -353,6 +364,9 @@ export type Database = {
           user_id: string;
           board_id: string;
           mode: AttemptMode;
+          examinee_name?: string | null;
+          exam_code?: string | null;
+          booklet_set?: BookletSet;
           status?: AttemptStatus;
           computed_gwa?: number | null;
           lowest_subject_score?: number | null;
@@ -367,6 +381,9 @@ export type Database = {
           user_id?: string;
           board_id?: string;
           mode?: AttemptMode;
+          examinee_name?: string | null;
+          exam_code?: string | null;
+          booklet_set?: BookletSet;
           status?: AttemptStatus;
           computed_gwa?: number | null;
           lowest_subject_score?: number | null;
@@ -391,9 +408,12 @@ export type Database = {
           total_items: number;
           correct_items?: number;
           score_percentage?: number | null;
+          tab_switches?: number;
+          fullscreen_exits?: number;
           scratchpad_notes?: string | null;
           started_at?: string | null;
           submitted_at?: string | null;
+          locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -408,9 +428,12 @@ export type Database = {
           total_items?: number;
           correct_items?: number;
           score_percentage?: number | null;
+          tab_switches?: number;
+          fullscreen_exits?: number;
           scratchpad_notes?: string | null;
           started_at?: string | null;
           submitted_at?: string | null;
+          locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -427,6 +450,7 @@ export type Database = {
           selected_option?: QuestionOption | null;
           is_flagged?: boolean;
           is_correct?: boolean | null;
+          time_spent_sec?: number;
           answered_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -440,6 +464,7 @@ export type Database = {
           selected_option?: QuestionOption | null;
           is_flagged?: boolean;
           is_correct?: boolean | null;
+          time_spent_sec?: number;
           answered_at?: string | null;
           created_at?: string;
           updated_at?: string;
